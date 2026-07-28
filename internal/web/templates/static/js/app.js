@@ -34,6 +34,7 @@ let qrLoginState = {
 };
 let downloadConfirmResolver = null;
 let settingsSnapshot = {};
+let cookieSnapshot = {};
 
 function setModal(id, open) {
     const modal = document.getElementById(id);
@@ -65,10 +66,21 @@ function showToast(title, message = '', type = '') {
 
 function updateSourceSummary() {
     const inputs = Array.from(document.querySelectorAll('.source-checkbox'));
-    const selected = inputs.filter(input => input.checked).length;
+    const selectedInputs = inputs.filter(input => input.checked);
+    const selected = selectedInputs.length;
     const summary = document.getElementById('source-summary');
+    const preview = document.getElementById('source-preview');
     const status = document.getElementById('source-status');
-    if (summary) summary.textContent = selected + ' 个音源';
+    if (summary) summary.textContent = selected + ' 个';
+    if (preview) {
+        const names = selectedInputs
+            .map(input => input.closest('.source-chip')?.querySelector('.source-chip-copy strong')?.textContent?.trim())
+            .filter(Boolean);
+        const visibleNames = names.slice(0, 3).join(' / ');
+        preview.textContent = selected === 0
+            ? '尚未选择'
+            : visibleNames + (selected > 3 ? ' / +' + (selected - 3) : '');
+    }
     if (status) status.textContent = selected > 0 ? selected + ' 个音源已启用' : '请选择音源';
 }
 
@@ -81,6 +93,12 @@ function toggleSourceSelector(force) {
         : !selector.classList.contains('is-collapsed');
     selector.classList.toggle('is-collapsed', collapsed);
     if (toggle) toggle.setAttribute('aria-expanded', String(!collapsed));
+}
+
+function focusSearch() {
+    const input = document.getElementById('search-keyword');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.setTimeout(() => input?.focus(), 120);
 }
 
 function goToPage(page) {
@@ -232,12 +250,24 @@ async function openSystemConfig() {
             throw new Error('读取设置失败');
         }
         settingsSnapshot = settings;
+        cookieSnapshot = { ...cookies };
         const dir = document.getElementById('setting-download-dir');
         const template = document.getElementById('setting-download-filename-template');
         if (dir) dir.value = settings.downloadDir || '';
         if (template) template.value = settings.downloadFilenameTemplate || '';
         document.querySelectorAll('[data-cookie-input]').forEach(input => {
-            input.value = String(cookies[input.dataset.cookieInput] || '');
+            const source = input.dataset.cookieInput;
+            const hasSavedCookie = Boolean(String(cookieSnapshot[source] || '').trim());
+            input.dataset.emptyPlaceholder ||= input.placeholder;
+            input.value = '';
+            input.placeholder = hasSavedCookie
+                ? '已保存，粘贴新 Cookie 可替换'
+                : input.dataset.emptyPlaceholder;
+            const clearButton = document.getElementById('cookie-clear-' + source);
+            if (clearButton) {
+                clearButton.hidden = !hasSavedCookie;
+                clearButton.disabled = !hasSavedCookie;
+            }
         });
         const count = Object.values(cookies).filter(value => String(value || '').trim()).length;
         setStatus('cookie-status', count ? count + ' 个 Cookie 已保存' : '尚未配置 Cookie', count ? 'success' : '');
@@ -252,10 +282,27 @@ function closeSystemConfig() {
     setModal('cookieModal', false);
 }
 
+function clearSavedCookie(source) {
+    const input = document.getElementById('cookie-' + source);
+    const clearButton = document.getElementById('cookie-clear-' + source);
+    cookieSnapshot[source] = '';
+    if (input) {
+        input.value = '';
+        input.placeholder = input.dataset.emptyPlaceholder || '粘贴 ' + source + ' Cookie';
+        input.focus();
+    }
+    if (clearButton) {
+        clearButton.hidden = true;
+        clearButton.disabled = true;
+    }
+    setStatus('cookie-status', 'Cookie 变更将在保存后生效');
+}
+
 async function saveCookies() {
     const cookiePayload = {};
     document.querySelectorAll('[data-cookie-input]').forEach(input => {
-        cookiePayload[input.dataset.cookieInput] = input.value.trim();
+        const source = input.dataset.cookieInput;
+        cookiePayload[source] = input.value.trim() || String(cookieSnapshot[source] || '');
     });
     const nextSettings = {
         ...settingsSnapshot,
@@ -278,6 +325,7 @@ async function saveCookies() {
         ]);
         if (!cookiesResponse.ok || !settingsResponse.ok) throw new Error('保存设置失败');
         settingsSnapshot = await settingsResponse.json().catch(() => nextSettings);
+        cookieSnapshot = cookiePayload;
         setStatus('config-status', '已保存', 'success');
         showToast('设置已保存', 'Cookie 和下载目录已更新', 'success');
         window.setTimeout(closeSystemConfig, 600);
@@ -866,6 +914,8 @@ Object.assign(window, {
     closeDownloadConfirm,
     closeQRLoginModal,
     closeSystemConfig,
+    clearSavedCookie,
+    focusSearch,
     goToPage,
     handleDownloadClick,
     openCookieModal: openSystemConfig,

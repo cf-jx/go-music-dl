@@ -6,7 +6,9 @@
                 <span class="eyebrow">SETTINGS</span>
                 <h2 id="cookie-modal-title">下载设置</h2>
             </div>
-            <button type="button" class="modal-close" aria-label="关闭" onclick="closeSystemConfig()">关闭</button>
+            <button type="button" class="modal-close" aria-label="关闭" title="关闭" onclick="closeSystemConfig()">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
         </header>
         <div class="modal-body">
             <p class="modal-intro">Cookie 会保存在本机，用于访问需要登录才能下载的音源。也可以直接粘贴已有 Cookie。</p>
@@ -33,9 +35,18 @@
                             <strong>{{index $.SourceDescriptions $source}}</strong>
                             <small>{{$source}}</small>
                         </div>
-                        <input class="text-input cookie-input" type="text" id="cookie-{{$source}}"
-                               data-cookie-input="{{$source}}" autocomplete="off" spellcheck="false"
-                               placeholder="粘贴 {{$source}} Cookie">
+                        <div class="cookie-input-wrap">
+                            <input class="text-input cookie-input" type="password" id="cookie-{{$source}}"
+                                   data-cookie-input="{{$source}}" autocomplete="off" spellcheck="false"
+                                   aria-label="{{index $.SourceDescriptions $source}} Cookie"
+                                   placeholder="粘贴 {{$source}} Cookie">
+                            <button type="button" class="cookie-clear-button" id="cookie-clear-{{$source}}"
+                                    aria-label="清除 {{index $.SourceDescriptions $source}} Cookie"
+                                    title="清除已保存 Cookie" hidden disabled
+                                    onclick="clearSavedCookie('{{$source}}')">
+                                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                            </button>
+                        </div>
                         {{if eq $source "qq"}}
                             {{if index $.QRLoginSupported "qq"}}
                             <button type="button" class="small-button" onclick="startQRLogin('qq')">QQ扫码</button>
@@ -68,7 +79,9 @@
                 <span class="eyebrow">COOKIE LOGIN</span>
                 <h2 id="qrLoginTitle">扫码登录</h2>
             </div>
-            <button type="button" class="modal-close" aria-label="关闭" onclick="closeQRLoginModal()">关闭</button>
+            <button type="button" class="modal-close" aria-label="关闭" title="关闭" onclick="closeQRLoginModal()">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
         </header>
         <div class="modal-body qr-modal-body">
             <div class="qr-frame">
@@ -101,7 +114,9 @@
                 <span class="eyebrow">LARGE FILE</span>
                 <h2 id="download-confirm-title">确认下载大文件</h2>
             </div>
-            <button type="button" class="modal-close" aria-label="关闭" onclick="closeDownloadConfirm(false)">关闭</button>
+            <button type="button" class="modal-close" aria-label="关闭" title="关闭" onclick="closeDownloadConfirm(false)">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
         </header>
         <div class="modal-body">
             <p id="download-confirm-message" class="modal-intro"></p>

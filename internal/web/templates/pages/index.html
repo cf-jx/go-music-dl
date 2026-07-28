@@ -6,36 +6,44 @@
     <meta name="referrer" content="no-referrer" />
     <title>TuneFlow - 音乐下载</title>
     <link rel="icon" href="{{.Root}}/icon.png" type="image/png" />
+    <link rel="stylesheet" href="{{.Root}}/vendor/fontawesome/css/all.min.css" />
     <link rel="stylesheet" href="{{.Root}}/style.css" />
   </head>
   <body>
     <div class="app-shell">
       <aside class="utility-rail" aria-label="应用导航">
-        <div class="brand-lockup">
-          <div class="brand-mark" aria-hidden="true">TF</div>
-          <div>
-            <strong>TuneFlow</strong>
-            <span>音乐下载</span>
+        <a class="wordmark" href="{{.Root}}/" aria-label="TuneFlow 首页">TUNEFLOW</a>
+
+        <nav class="rail-nav" aria-label="下载器导航">
+          <button type="button" class="rail-nav-item is-active" onclick="focusSearch()">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <span>新搜索</span>
+          </button>
+          <button type="button" class="rail-nav-item" onclick="openSystemConfig()">
+            <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+            <span>下载设置</span>
+          </button>
+          <button type="button" class="rail-nav-item" onclick="openSystemConfig()">
+            <i class="fa-solid fa-key" aria-hidden="true"></i>
+            <span>Cookie 登录</span>
+          </button>
+        </nav>
+
+        <div class="rail-footer">
+          <div class="rail-status">
+            <i class="fa-solid fa-circle" aria-hidden="true"></i>
+            <span id="source-status">准备就绪</span>
           </div>
+          <p>下载保存在本机目录</p>
         </div>
-        <div class="rail-divider"></div>
-        <div class="rail-status">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span id="source-status">准备就绪</span>
-        </div>
-        <button type="button" class="rail-button" onclick="openSystemConfig()">
-          设置 Cookie
-        </button>
-        <p class="rail-hint">搜索歌曲名或粘贴平台链接，直接保存到本地目录。</p>
       </aside>
 
       <main class="workspace">
         <header class="workspace-header">
-          <div>
-            <span class="eyebrow">MUSIC DOWNLOAD</span>
-            <h1>把想听的歌保存下来</h1>
-          </div>
-          <button type="button" class="text-button" onclick="openSystemConfig()">下载设置</button>
+          <span>搜索音乐</span>
+          <button type="button" class="icon-button" onclick="openSystemConfig()" title="下载设置" aria-label="下载设置">
+            <i class="fa-solid fa-gear" aria-hidden="true"></i>
+          </button>
         </header>
 
         {{template "search_box" .}}

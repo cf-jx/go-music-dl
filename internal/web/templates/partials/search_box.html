@@ -1,27 +1,45 @@
 {{define "search_box"}}
-<section class="search-panel" aria-labelledby="search-title">
+<section class="search-stage" aria-labelledby="search-title">
     <form action="{{.Root}}/search" method="get" id="search-form">
         <input type="hidden" name="type" value="song">
         <input type="hidden" name="page" value="1">
-        <div class="search-line">
-            <label class="search-input-wrap" for="search-keyword">
-                <span class="search-symbol" aria-hidden="true">/</span>
+
+        <div class="query-row">
+            <label class="query-field" for="search-keyword">
+                <span id="search-title" class="visually-hidden">搜索音乐</span>
                 <input type="text" id="search-keyword" name="q"
                        value="{{.Keyword}}"
-                       placeholder="输入歌曲名或平台链接"
+                       placeholder="输入歌曲名称或粘贴平台链接"
                        autocomplete="off">
             </label>
-            <button type="submit" class="search-submit-button">搜索</button>
-        </div>
-        <div class="search-meta">
-            <p id="search-title">支持歌曲名、网易云/QQ/酷狗等平台链接</p>
-            <button type="button" class="source-toggle" id="source-toggle"
-                    onclick="toggleSourceSelector()" aria-expanded="true" aria-controls="source-grid">
-                <span>搜索来源</span>
-                <strong id="source-summary">加载中</strong>
+            <button type="submit" class="search-submit-button" aria-label="开始搜索" title="开始搜索">
+                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
             </button>
         </div>
-        <div class="source-selector" id="source-selector">
+
+        <div class="search-helper">
+            <i class="fa-regular fa-circle-question" aria-hidden="true"></i>
+            <span>支持歌曲名、歌手名，以及网易云、QQ、酷狗等平台链接</span>
+        </div>
+
+        <div class="source-summary-bar">
+            <div class="source-summary-copy">
+                <span>搜索来源</span>
+                <strong id="source-summary">加载中</strong>
+                <span id="source-preview" class="source-preview">正在读取</span>
+            </div>
+            <button type="button" class="source-toggle" id="source-toggle"
+                    onclick="toggleSourceSelector()" aria-expanded="false" aria-controls="source-grid">
+                <span>管理来源</span>
+                <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+            </button>
+        </div>
+
+        <div class="source-selector is-collapsed" id="source-selector">
+            <div class="source-selector-header">
+                <strong>选择搜索音源</strong>
+                <span>选择越多，搜索时间可能越长</span>
+            </div>
             <div class="source-grid" id="source-grid">
                 {{range $source := .AllSources}}
                 <label class="source-chip" data-source="{{ $source }}">
@@ -31,6 +49,9 @@
                            {{else}}
                                {{range $.DefaultSources}}{{if eq . $source}}checked{{end}}{{end}}
                            {{end}}>
+                    <span class="source-check" aria-hidden="true">
+                        <i class="fa-solid fa-check"></i>
+                    </span>
                     <span class="source-chip-copy">
                         <strong>{{index $.SourceDescriptions $source}}</strong>
                         <small>{{ $source }}</small>
@@ -39,6 +60,7 @@
                 {{end}}
             </div>
         </div>
+
         {{if .Error}}
         <p class="inline-error" role="alert">{{.Error}}</p>
         {{end}}

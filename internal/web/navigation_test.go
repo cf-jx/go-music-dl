@@ -85,6 +85,7 @@ func TestIndexLoadsOnlySmallDownloaderAssets(t *testing.T) {
 	for _, want := range []string{
 		"{{.Root}}/style.css",
 		"{{.Root}}/app.js",
+		"{{.Root}}/vendor/fontawesome/css/all.min.css",
 		`{{template "modals" .}}`,
 	} {
 		if !strings.Contains(html, want) {
@@ -130,6 +131,9 @@ func TestSongListRendersDownloadMetadata(t *testing.T) {
 	for _, want := range []string{
 		"class=\"song-row\"",
 		"data-size=\"55 MB\"",
+		"class=\"song-table-header\"",
+		"class=\"song-art",
+		"class=\"song-album\"",
 		"class=\"download-button\"",
 		"download?id=",
 		"album=Album",
@@ -151,7 +155,9 @@ func TestSearchBoxKeepsSongSearchAndSourceSelection(t *testing.T) {
 		"name=\"type\" value=\"song\"",
 		"name=\"sources\"",
 		"id=\"source-selector\"",
+		"source-selector is-collapsed",
 		"id=\"source-summary\"",
+		"id=\"source-preview\"",
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("search_box.html missing %q", want)
@@ -177,6 +183,8 @@ func TestCookieModalKeepsManualAndQRLogin(t *testing.T) {
 	html := string(content)
 	for _, want := range []string{
 		"data-cookie-input=",
+		"type=\"password\"",
+		"onclick=\"clearSavedCookie('",
 		"id=\"setting-download-dir\"",
 		"id=\"setting-download-filename-template\"",
 		"onclick=\"startQRLogin('qq')\"",
@@ -204,6 +212,11 @@ func TestAppJSKeepsDownloaderAndCookieFlows(t *testing.T) {
 		"async function sendSodaSMSCode()",
 		"async function validateSodaSMSCode()",
 		"function drawQRCodeToCanvas(text, canvas)",
+		"function clearSavedCookie(source)",
+		"function focusSearch()",
+		"let cookieSnapshot = {}",
+		"已保存，粘贴新 Cookie 可替换",
+		"input.value.trim() || String(cookieSnapshot[source] || '')",
 		"sizeBytes >= 50 * 1024 * 1024",
 	} {
 		if !strings.Contains(js, want) {
@@ -216,6 +229,7 @@ func TestAppJSKeepsDownloaderAndCookieFlows(t *testing.T) {
 		"function navigateTo",
 		"function togglePlayPause",
 		"function openCollectionManager",
+		"input.value = String(cookies",
 	} {
 		if strings.Contains(js, unwanted) {
 			t.Fatalf("app.js still contains removed runtime %q", unwanted)
@@ -232,10 +246,14 @@ func TestDownloaderStylesFitNarrowScreens(t *testing.T) {
 	for _, want := range []string{
 		".app-shell {",
 		".song-row {",
+		".song-table-header",
+		".query-field input",
+		".source-summary-bar",
+		"-webkit-text-security: disc",
 		"counter-reset: song",
 		"counter(song, decimal-leading-zero)",
 		".modal-overlay {",
-		"@media (max-width: 620px)",
+		"@media (max-width: 520px)",
 		".toast-container {",
 	} {
 		if !strings.Contains(css, want) {

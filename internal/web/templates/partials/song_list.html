@@ -3,7 +3,7 @@
 <section class="result-panel" aria-labelledby="result-title">
     <header class="result-header">
         <div>
-            <span class="eyebrow">SEARCH RESULTS</span>
+            <span class="section-label">搜索结果</span>
             <h2 id="result-title">找到 {{.TotalCount}} 首歌曲</h2>
         </div>
         {{if gt .TotalCount 0}}
@@ -11,25 +11,44 @@
         {{end}}
     </header>
 
+    <div class="song-table-header" aria-hidden="true">
+        <span>序号</span>
+        <span>歌曲</span>
+        <span>专辑</span>
+        <span>时长</span>
+        <span>来源</span>
+        <span>操作</span>
+    </div>
+
     <ul class="song-list">
         {{range $index, $song := .Result}}
         <li class="song-row"
             data-size="{{if $song.Extra}}{{index $song.Extra "size"}}{{end}}"
             data-source="{{$song.Source}}">
             <span class="song-index" aria-hidden="true"></span>
-            <div class="song-art-placeholder" aria-hidden="true">♪</div>
-            <div class="song-copy">
-                <strong class="song-title">
-                    {{if $song.Link}}<a href="{{$song.Link}}" target="_blank" rel="noreferrer">{{$song.Name}}</a>{{else}}{{$song.Name}}{{end}}
-                </strong>
-                <span class="song-subtitle">{{$song.Artist}}{{if $song.Album}} · {{$song.Album}}{{end}}</span>
+            <div class="song-primary">
+                {{if $song.Cover}}
+                <img class="song-art" src="{{$song.Cover}}" alt="" loading="lazy"
+                     onerror="this.onerror=null;this.src='{{$.Root}}/icon.png';">
+                {{else}}
+                <img class="song-art is-fallback" src="{{$.Root}}/icon.png" alt="">
+                {{end}}
+                <div class="song-copy">
+                    <strong class="song-title">
+                        {{if $song.Link}}<a href="{{$song.Link}}" target="_blank" rel="noreferrer">{{$song.Name}}</a>{{else}}{{$song.Name}}{{end}}
+                    </strong>
+                    <span class="song-artist">{{$song.Artist}}</span>
+                </div>
             </div>
-            <div class="song-meta">
-                <span class="song-source">{{$song.Source}}</span>
-                <span>{{if $song.FormatDuration}}{{$song.FormatDuration}}{{else}}-{{end}}</span>
-            </div>
+            <span class="song-album" title="{{$song.Album}}">{{if $song.Album}}{{$song.Album}}{{else}}未收录专辑{{end}}</span>
+            <span class="song-duration">{{if $song.FormatDuration}}{{$song.FormatDuration}}{{else}}--:--{{end}}</span>
+            <span class="song-source">
+                <i class="fa-solid fa-wave-square" aria-hidden="true"></i>
+                {{$song.Source}}
+            </span>
             <a class="download-button" href="{{$.Root}}/download?id={{urlquery $song.ID}}&source={{urlquery $song.Source}}&name={{urlquery $song.Name}}&artist={{urlquery $song.Artist}}&album={{urlquery $song.Album}}&cover={{urlquery $song.Cover}}&extra={{urlquery (tojson $song.Extra)}}" data-download-link>
-                下载
+                <i class="fa-solid fa-download" aria-hidden="true"></i>
+                <span>下载</span>
             </a>
         </li>
         {{end}}
@@ -46,7 +65,7 @@
 {{else if .Keyword}}
     {{if not .Error}}
     <section class="empty-state" aria-live="polite">
-        <span class="empty-mark" aria-hidden="true">--</span>
+        <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
         <h2>没有找到可下载的歌曲</h2>
         <p>换一个关键词，或粘贴完整的平台链接。</p>
     </section>
