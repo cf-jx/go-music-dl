@@ -40,41 +40,23 @@ func newLocalMusicTestRouter() *gin.Engine {
 	return r
 }
 
-func TestSearchBoxTemplateShowsLocalMusicEntryNextToCollections(t *testing.T) {
+func TestSearchBoxTemplateDoesNotExposeLocalLibraryActions(t *testing.T) {
 	content, err := templateFS.ReadFile("templates/partials/search_box.html")
 	if err != nil {
 		t.Fatalf("ReadFile(search_box.html): %v", err)
 	}
 
 	html := string(content)
-	if !strings.Contains(html, `onclick="openCollectionManager()"`) {
-		t.Fatal("search box missing custom collection entry")
-	}
-	if !strings.Contains(html, `onclick="openLocalMusicPage()"`) {
-		t.Fatal("search box missing local music page entry")
-	}
-	if !strings.Contains(html, `onclick="goToPlaylistCategories()"`) {
-		t.Fatal("search box missing playlist categories entry")
-	}
-	if strings.Index(html, `onclick="openLocalMusicPage()"`) < strings.Index(html, `onclick="openCollectionManager()"`) {
-		t.Fatal("local music entry should be placed to the right of custom collection entry")
-	}
-	if strings.Index(html, `onclick="goToPlaylistCategories()"`) < strings.Index(html, `onclick="openLocalMusicPage()"`) {
-		t.Fatal("playlist categories entry should be placed to the right of local music entry")
-	}
-	if !strings.Contains(html, "本地音乐") {
-		t.Fatal("search box missing local music label")
-	}
-	if !strings.Contains(html, "歌单分类") {
-		t.Fatal("search box missing playlist categories label")
-	}
-
-	playlistGrid, err := templateFS.ReadFile("templates/partials/playlist_grid.html")
-	if err != nil {
-		t.Fatalf("ReadFile(playlist_grid.html): %v", err)
-	}
-	if strings.Contains(string(playlistGrid), `onclick="openLocalMusicModal()"`) {
-		t.Fatal("local music entry should not be inside custom collection page header")
+	for _, unwanted := range []string{
+		"openCollectionManager",
+		"openLocalMusicPage",
+		"goToPlaylistCategories",
+		"本地音乐",
+		"歌单分类",
+	} {
+		if strings.Contains(html, unwanted) {
+			t.Fatalf("search_box.html should not expose %q", unwanted)
+		}
 	}
 }
 
@@ -218,52 +200,19 @@ func TestLocalMusicPageRendersSongListWithoutUnsupportedActions(t *testing.T) {
 	}
 
 	body := rec.Body.String()
-	required := []string{
-		`id="localMusicPageUploadInput"`,
-		`id="localMusicPageList"`,
-		`data-local-music-page="true"`,
-		`onchange="uploadLocalMusicForPage(this)"`,
-		`id="btn-batch-delete-local"`,
-		`onclick="batchDeleteLocalMusic()"`,
-		`data-source="local"`,
-		`class="tag tag-local"`,
-		`>本地</span>`,
-		`class="btn-circle btn-play"`,
-		`class="btn-circle btn-dl btn-lyric"`,
-		`class="btn-circle btn-dl btn-cover"`,
-		`class="btn-circle btn-delete-local"`,
-		`class="btn-circle btn-fav"`,
-		`onclick="deleteLocalMusicFromButton(this)"`,
-		`onclick="openAddToCollectionModal(this)"`,
-		`/local_music/cover?id=`,
+	if !strings.Contains(body, `class="download-button"`) {
+		t.Fatalf("local music result should use the downloader row: %s", body)
 	}
-	for _, token := range required {
-		if !strings.Contains(body, token) {
-			t.Fatalf("local music page missing %q in rendered body: %s", token, body)
+	for _, unwanted := range []string{
+		"localMusicPageUploadInput",
+		"btn-batch-delete-local",
+		"openAddToCollectionModal",
+		"deleteLocalMusicFromButton",
+		"btn-circle",
+	} {
+		if strings.Contains(body, unwanted) {
+			t.Fatalf("local music result should not render %q: %s", unwanted, body)
 		}
-	}
-
-	forbidden := []string{
-		`class="btn-circle btn-switch"`,
-		`class="btn-circle btn-dl btn-download"`,
-		`id="btn-batch-switch"`,
-		`id="btn-batch-dl"`,
-		`selectInvalidSongs()`,
-		`removeSongFromCollection`,
-	}
-	for _, token := range forbidden {
-		if strings.Contains(body, token) {
-			t.Fatalf("local music page should not render %q: %s", token, body)
-		}
-	}
-
-	playIndex := strings.Index(body, `class="btn-circle btn-play"`)
-	favIndex := strings.Index(body, `onclick="openAddToCollectionModal(this)"`)
-	lyricIndex := strings.Index(body, `class="btn-circle btn-dl btn-lyric"`)
-	coverIndex := strings.Index(body, `class="btn-circle btn-dl btn-cover"`)
-	deleteIndex := strings.Index(body, `onclick="deleteLocalMusicFromButton(this)"`)
-	if !(playIndex < favIndex && favIndex < lyricIndex && lyricIndex < coverIndex && coverIndex < deleteIndex) {
-		t.Fatalf("local music page action order mismatch: play=%d fav=%d lyric=%d cover=%d delete=%d", playIndex, favIndex, lyricIndex, coverIndex, deleteIndex)
 	}
 }
 
@@ -297,45 +246,17 @@ func TestManualCollectionLocalSongRendersLocalActionOrder(t *testing.T) {
 	}
 
 	body := rec.Body.String()
-	cardStart := strings.Index(body, `data-id="`+localID+`"`)
-	if cardStart < 0 {
-		t.Fatalf("rendered body missing local song card: %s", body)
+	if !strings.Contains(body, `class="download-button"`) {
+		t.Fatalf("manual collection result should use the downloader row: %s", body)
 	}
-	cardEnd := strings.Index(body[cardStart:], `</li>`)
-	if cardEnd < 0 {
-		t.Fatalf("rendered body missing local song card end: %s", body)
-	}
-	card := body[cardStart : cardStart+cardEnd]
-
-	forbidden := []string{
-		`class="btn-circle btn-switch"`,
-		`class="btn-circle btn-dl btn-download"`,
-	}
-	for _, token := range forbidden {
-		if strings.Contains(card, token) {
-			t.Fatalf("manual collection local song should not render %q: %s", token, card)
+	for _, unwanted := range []string{
+		"removeSongFromCollection",
+		"btn-circle",
+		"btn-switch",
+	} {
+		if strings.Contains(body, unwanted) {
+			t.Fatalf("manual collection result should not render %q: %s", unwanted, body)
 		}
-	}
-
-	required := []string{
-		`class="btn-circle btn-play"`,
-		`removeSongFromCollection`,
-		`class="btn-circle btn-dl btn-lyric"`,
-		`class="btn-circle btn-dl btn-cover"`,
-		`/local_music/cover?id=`,
-	}
-	for _, token := range required {
-		if !strings.Contains(card, token) {
-			t.Fatalf("manual collection local song missing %q: %s", token, card)
-		}
-	}
-
-	playIndex := strings.Index(card, `class="btn-circle btn-play"`)
-	removeIndex := strings.Index(card, `removeSongFromCollection`)
-	lyricIndex := strings.Index(card, `class="btn-circle btn-dl btn-lyric"`)
-	coverIndex := strings.Index(card, `class="btn-circle btn-dl btn-cover"`)
-	if !(playIndex < removeIndex && removeIndex < lyricIndex && lyricIndex < coverIndex) {
-		t.Fatalf("manual collection local song action order mismatch: play=%d remove=%d lyric=%d cover=%d", playIndex, removeIndex, lyricIndex, coverIndex)
 	}
 }
 

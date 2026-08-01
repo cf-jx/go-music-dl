@@ -1,104 +1,68 @@
 {{define "search_box"}}
-{{ $isSearchPage := and (not .PlaylistSourceTabs) (not .PlaylistCategorySources) (not .PlaylistCategoryCurrent) (not .IsLocalColPage) (ne .SearchType "local_music") (eq .ColID "") }}
-{{ if $isSearchPage }}
-<div class="search-area">
+<section class="search-stage" aria-labelledby="search-title">
     <form action="{{.Root}}/search" method="get" id="search-form">
+        <input type="hidden" name="type" value="song">
         <input type="hidden" name="page" value="1">
 
-        <!-- Segmented Control：搜索类型切换 -->
-        <div class="content-header">
-            <div class="segmented-control">
-                <label class="segment {{ if or (eq .SearchType "song") (eq .SearchType "local_music") (not .SearchType) }}active{{ end }}">
-                    <input type="radio" name="type" value="song"
-                        {{ if or (eq .SearchType "song") (eq .SearchType "local_music") (not .SearchType) }}checked{{ end }}
-                        onchange="this.form.requestSubmit()" hidden>
-                    歌曲
-                </label>
-                <label class="segment {{ if eq .SearchType "playlist" }}active{{ end }}">
-                    <input type="radio" name="type" value="playlist"
-                        {{ if eq .SearchType "playlist" }}checked{{ end }}
-                        onchange="this.form.requestSubmit()" hidden>
-                    歌单
-                </label>
-                <label class="segment {{ if eq .SearchType "album" }}active{{ end }}">
-                    <input type="radio" name="type" value="album"
-                        {{ if eq .SearchType "album" }}checked{{ end }}
-                        onchange="this.form.requestSubmit()" hidden>
-                    专辑
-                </label>
-            </div>
-        </div>
-
-        <!-- 搜索框 -->
-        <div class="search-row">
-            <div class="search-input-wrap">
-                <i class="fa-solid fa-magnifying-glass"></i>
+        <div class="query-row">
+            <label class="query-field" for="search-keyword">
+                <span id="search-title" class="visually-hidden">搜索音乐</span>
                 <input type="text" id="search-keyword" name="q"
                        value="{{.Keyword}}"
-                       placeholder="{{.SearchPlaceholder}}"
                        autocomplete="off">
-            </div>
-            <button type="submit" class="search-submit-btn" aria-label="搜索">
-                <i class="fa-solid fa-magnifying-glass"></i>
+            </label>
+            <button type="submit" class="search-submit-button" aria-label="开始搜索" title="开始搜索">
+                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
             </button>
         </div>
-    </form>
-</div>
 
-<!-- 功能按钮行 -->
-<div class="action-row">
-    <button type="button" class="btn btn-accent" onclick="goToRecommend()">
-        <i class="fa-solid fa-fire"></i> 每日推荐
-    </button>
-    <button type="button" class="btn" onclick="openCollectionManager()">
-        <i class="fa-solid fa-folder-open"></i> 本地歌单
-    </button>
-    <button type="button" class="btn" onclick="openLocalMusicPage()">
-        <i class="fa-solid fa-hard-drive"></i> 本地音乐
-    </button>
-    <button type="button" class="btn" onclick="goToPlaylistCategories()">
-        <i class="fa-solid fa-table-cells-large"></i> 歌单分类
-    </button>
-    <button type="button" class="btn" onclick="goToUserPlaylists()">
-        <i class="fa-solid fa-heart"></i> 我的歌单
-    </button>
-</div>
+        <div class="search-helper">
+            <i class="fa-regular fa-circle-question" aria-hidden="true"></i>
+            <span>支持歌曲名、歌手名，以及网易云、QQ、酷狗等平台链接</span>
+        </div>
 
-{{ if .Error }}
-<div class="error-msg">
-    <i class="fa-solid fa-circle-exclamation"></i> {{ .Error }}
-</div>
-{{ end }}
-
-<!-- 音源选择器（折叠） -->
-<div class="source-selector" id="source-selector">
-    <div class="source-actions">
-        <button type="button" class="source-collapse-btn" onclick="toggleSourceSelector()" aria-controls="source-grid">
-            <i class="fa-solid fa-sliders"></i> 搜索源设置
-            <i class="fa-solid fa-chevron-up source-collapse-icon" style="font-size:10px;"></i>
-        </button>
-    </div>
-    <div class="source-grid" id="source-grid">
-        {{ range $source := .AllSources }}
-        <label class="source-chip
-            {{- range $.Selected }}{{ if eq . $source }} checked{{ end }}{{ end }}"
-            data-playlist-supported="{{ index $.PlaylistSupported $source }}"
-            data-album-supported="{{ index $.AlbumSupported $source }}">
-            <input type="checkbox" name="sources" value="{{ $source }}" class="source-checkbox"
-                form="search-form"
-                {{ if $.Selected }}
-                    {{ range $.Selected }}{{ if eq . $source }}checked{{ end }}{{ end }}
-                {{ else }}
-                    {{ range $.DefaultSources }}{{ if eq . $source }}checked{{ end }}{{ end }}
-                {{ end }}>
-            <div class="source-chip-info">
-                <span class="source-chip-name">{{ $source }}</span>
-                <span class="source-chip-desc">{{ index $.SourceDescriptions $source }}</span>
+        <div class="source-summary-bar">
+            <div class="source-summary-copy">
+                <span>搜索来源</span>
+                <strong id="source-summary">加载中</strong>
+                <span id="source-preview" class="source-preview">正在读取</span>
             </div>
-            <span class="setting-switch" aria-hidden="true"></span>
-        </label>
-        {{ end }}
-    </div>
-</div>
-{{ end }}
+            <button type="button" class="source-toggle" id="source-toggle"
+                    onclick="toggleSourceSelector()" aria-expanded="false" aria-controls="source-grid">
+                <span>管理来源</span>
+                <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+            </button>
+        </div>
+
+        <div class="source-selector is-collapsed" id="source-selector">
+            <div class="source-selector-header">
+                <strong>选择搜索音源</strong>
+                <span>选择越多，搜索时间可能越长</span>
+            </div>
+            <div class="source-grid" id="source-grid">
+                {{range $source := .AllSources}}
+                <label class="source-chip" data-source="{{ $source }}">
+                    <input type="checkbox" name="sources" value="{{ $source }}" class="source-checkbox"
+                           {{if $.Selected}}
+                               {{range $.Selected}}{{if eq . $source}}checked{{end}}{{end}}
+                           {{else}}
+                               {{range $.DefaultSources}}{{if eq . $source}}checked{{end}}{{end}}
+                           {{end}}>
+                    <span class="source-check" aria-hidden="true">
+                        <i class="fa-solid fa-check"></i>
+                    </span>
+                    <span class="source-chip-copy">
+                        <strong>{{index $.SourceDescriptions $source}}</strong>
+                        <small>{{ $source }}</small>
+                    </span>
+                </label>
+                {{end}}
+            </div>
+        </div>
+
+        {{if .Error}}
+        <p class="inline-error" role="alert">{{.Error}}</p>
+        {{end}}
+    </form>
+</section>
 {{end}}

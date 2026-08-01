@@ -774,12 +774,12 @@ func ValidatePlayable(song *model.Song) bool {
 	if fn == nil {
 		return false
 	}
-	urlStr, err := fn(&model.Song{ID: song.ID, Source: song.Source})
+	urlStr, err := fn(&model.Song{ID: song.ID, Source: song.Source, Extra: song.Extra})
 	if err != nil || urlStr == "" {
 		return false
 	}
 
-	req, err := BuildSourceRequest("GET", urlStr, song.Source, "bytes=0-1")
+	req, err := BuildSourceRequest("GET", urlStr, song.Source, "bytes=0-4095")
 	if err != nil {
 		return false
 	}
@@ -790,7 +790,14 @@ func ValidatePlayable(song *model.Song) bool {
 		return false
 	}
 	defer resp.Body.Close()
-	return resp.StatusCode == 200 || resp.StatusCode == 206
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+		return false
+	}
+	probe, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if err != nil {
+		return false
+	}
+	return IsLikelyAudioContent(resp.Header.Get("Content-Type"), probe)
 }
 
 // ==========================================
@@ -853,6 +860,27 @@ func DetectAudioExtByContentType(contentType string) string {
 	default:
 		return ""
 	}
+}
+
+func IsLikelyAudioContent(contentType string, data []byte) bool {
+	if len(data) == 0 {
+		return false
+	}
+	if DetectAudioExtBySignature(data) != "" {
+		return true
+	}
+
+	contentType = strings.TrimSpace(strings.ToLower(contentType))
+	if idx := strings.Index(contentType, ";"); idx >= 0 {
+		contentType = strings.TrimSpace(contentType[:idx])
+	}
+	if contentType == "" {
+		contentType = http.DetectContentType(data)
+	}
+	if DetectAudioExtByContentType(contentType) != "" {
+		return true
+	}
+	return strings.HasPrefix(contentType, "audio/") || contentType == "video/mp4" || contentType == "application/mp4"
 }
 
 func AudioMimeByExt(ext string) string {

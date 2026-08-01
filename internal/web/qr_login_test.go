@@ -14,10 +14,11 @@ func TestSodaQRLoginUIIncludesSMSFlow(t *testing.T) {
 	js := string(jsBytes)
 	for _, want := range []string{
 		"soda: '汽水音乐'",
+		"function sodaSMSActionKey",
 		"function sendSodaSMSCode()",
 		"function validateSodaSMSCode()",
 		"need_sms",
-		"token, action, encryptUID, verifyParams",
+		"const parts = [token, action, encryptUID, verifyParams];",
 	} {
 		if !strings.Contains(js, want) {
 			t.Fatalf("app.js missing %q", want)
@@ -39,7 +40,7 @@ func TestSodaQRLoginUIIncludesSMSFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read style.css: %v", err)
 	}
-	if !strings.Contains(string(cssBytes), ".qr-login-sms") {
-		t.Fatal("style.css missing qr-login-sms styles")
+	if !strings.Contains(string(cssBytes), ".qr-sms-panel") {
+		t.Fatal("style.css missing qr-sms-panel styles")
 	}
 }
