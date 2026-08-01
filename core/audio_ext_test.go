@@ -28,6 +28,28 @@ func TestDetectAudioExtBySignature(t *testing.T) {
 	}
 }
 
+func TestIsLikelyAudioContent(t *testing.T) {
+	tests := []struct {
+		name        string
+		contentType string
+		data        []byte
+		want        bool
+	}{
+		{name: "audio header", contentType: "audio/mpeg", data: []byte("payload"), want: true},
+		{name: "audio signature", contentType: "application/octet-stream", data: []byte{'f', 'L', 'a', 'C'}, want: true},
+		{name: "html response", contentType: "text/html", data: []byte("<html>login</html>"), want: false},
+		{name: "empty response", contentType: "audio/mpeg", data: nil, want: false},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := IsLikelyAudioContent(tc.contentType, tc.data); got != tc.want {
+				t.Fatalf("IsLikelyAudioContent(%q, %q) = %t, want %t", tc.contentType, tc.data, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestParseContentRangeTotal(t *testing.T) {
 	total, ok := parseContentRangeTotal("bytes 0-3/61520341")
 	if !ok {

@@ -163,6 +163,9 @@ func TestSearchBoxKeepsSongSearchAndSourceSelection(t *testing.T) {
 			t.Fatalf("search_box.html missing %q", want)
 		}
 	}
+	if strings.Contains(html, "输入歌曲名称或粘贴平台链接") {
+		t.Fatal("search_box.html should not render the oversized search placeholder")
+	}
 	for _, unwanted := range []string{
 		"openCollectionManager",
 		"openLocalMusicPage",
@@ -218,6 +221,10 @@ func TestAppJSKeepsDownloaderAndCookieFlows(t *testing.T) {
 		"已保存，粘贴新 Cookie 可替换",
 		"input.value.trim() || String(cookieSnapshot[source] || '')",
 		"sizeBytes >= 50 * 1024 * 1024",
+		"const RESULT_VALIDATION_CONCURRENCY = 4;",
+		"async function validateSearchResults()",
+		"API_ROOT + '/inspect?'",
+		"row.remove();",
 	} {
 		if !strings.Contains(js, want) {
 			t.Fatalf("app.js missing %q", want)

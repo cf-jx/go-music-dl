@@ -758,45 +758,13 @@ func RegisterMusicRoutes(api *gin.RouterGroup) {
 			}
 		}
 
-		req, reqErr := core.BuildSourceRequest("GET", urlStr, src, "bytes=0-1")
-		if reqErr != nil {
-			c.JSON(200, gin.H{"valid": false})
-			return
-		}
-
-		client := &http.Client{Timeout: 5 * time.Second}
-		resp, err := client.Do(req)
-
-		valid := false
-		var size int64 = 0
-
-		if err == nil {
-			defer resp.Body.Close()
-			if resp.StatusCode == 200 || resp.StatusCode == 206 {
-				valid = true
-				cr := resp.Header.Get("Content-Range")
-				if parts := strings.Split(cr, "/"); len(parts) == 2 {
-					size, _ = strconv.ParseInt(parts[1], 10, 64)
-				} else {
-					size = resp.ContentLength
-				}
-			}
-		}
-
-		bitrate := "-"
-		if valid && size > 0 {
-			dur, _ := strconv.Atoi(durStr)
-			if dur > 0 {
-				kbps := int((size * 8) / int64(dur) / 1000)
-				bitrate = fmt.Sprintf("%d kbps", kbps)
-			}
-		}
+		inspection := inspectSongMedia(urlStr, src, durStr, nil)
 
 		c.JSON(200, gin.H{
-			"valid":   valid,
+			"valid":   inspection.valid,
 			"url":     urlStr,
-			"size":    core.FormatSize(size),
-			"bitrate": bitrate,
+			"size":    core.FormatSize(inspection.size),
+			"bitrate": inspection.bitrate,
 		})
 	})
 
@@ -1241,6 +1209,53 @@ func RegisterMusicRoutes(api *gin.RouterGroup) {
 		}
 		c.String(200, "[00:00.00] 纯音乐 / 无歌词")
 	})
+}
+
+const songInspectProbeBytes = 4096
+
+type songMediaInspection struct {
+	valid   bool
+	size    int64
+	bitrate string
+}
+
+func inspectSongMedia(urlStr string, source string, duration string, client *http.Client) songMediaInspection {
+	inspection := songMediaInspection{bitrate: "-"}
+	req, err := core.BuildSourceRequest(http.MethodGet, urlStr, source, "bytes=0-4095")
+	if err != nil {
+		return inspection
+	}
+	if client == nil {
+		client = &http.Client{Timeout: 5 * time.Second}
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return inspection
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+		return inspection
+	}
+
+	probe, err := io.ReadAll(io.LimitReader(resp.Body, songInspectProbeBytes))
+	if err != nil || !core.IsLikelyAudioContent(resp.Header.Get("Content-Type"), probe) {
+		return inspection
+	}
+
+	inspection.valid = true
+	if parts := strings.Split(resp.Header.Get("Content-Range"), "/"); len(parts) == 2 {
+		inspection.size, _ = strconv.ParseInt(parts[1], 10, 64)
+	} else {
+		inspection.size = resp.ContentLength
+	}
+	if inspection.size > 0 {
+		seconds, _ := strconv.Atoi(duration)
+		if seconds > 0 {
+			inspection.bitrate = fmt.Sprintf("%d kbps", int((inspection.size*8)/int64(seconds)/1000))
+		}
+	}
+	return inspection
 }
 
 func saveWebAssetResponse(c *gin.Context, filename string, data []byte) {

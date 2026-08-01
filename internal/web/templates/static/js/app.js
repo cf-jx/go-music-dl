@@ -15,6 +15,7 @@ const QR_LOGIN_COOKIE_SOURCES = {
 const QR_LOGIN_POLL_INTERVAL_MS = {
     soda: 2000
 };
+const RESULT_VALIDATION_CONCURRENCY = 4;
 
 let qrLoginState = {
     source: '',
@@ -197,7 +198,7 @@ async function requestLocalDownload(link) {
 }
 
 async function handleDownloadClick(link) {
-    if (!link || link.dataset.busy === 'true') return;
+    if (!link || link.dataset.busy === 'true' || link.dataset.validationState === 'checking') return;
     const sizeBytes = parseSizeToBytes(link.closest('.song-row')?.dataset.size || '');
     if (sizeBytes >= 50 * 1024 * 1024) {
         const confirmed = await showDownloadConfirm(formatSize(sizeBytes));
@@ -234,6 +235,96 @@ function bindDownloadLinks() {
         event.preventDefault();
         void handleDownloadClick(link);
     });
+}
+
+function syncSearchResultSummary() {
+    const panel = document.querySelector('.result-panel');
+    if (!panel) return;
+
+    const count = panel.querySelectorAll('.song-row').length;
+    const title = panel.querySelector('#result-title');
+    const range = panel.querySelector('.result-range');
+    const tableHeader = panel.querySelector('.song-table-header');
+    const existingEmpty = panel.querySelector('.validation-empty-state');
+
+    if (title) title.textContent = count ? '找到 ' + count + ' 首可下载歌曲' : '没有找到可下载的歌曲';
+    if (range) {
+        range.hidden = count === 0;
+        if (count) range.textContent = count + ' 首可下载';
+    }
+    if (tableHeader) tableHeader.hidden = count === 0;
+
+    if (count > 0) {
+        existingEmpty?.remove();
+        return;
+    }
+    if (existingEmpty) return;
+
+    const empty = document.createElement('section');
+    empty.className = 'empty-state validation-empty-state';
+    empty.setAttribute('aria-live', 'polite');
+    const titleElement = document.createElement('h2');
+    titleElement.textContent = '没有找到可下载的歌曲';
+    const copy = document.createElement('p');
+    copy.textContent = '请更换关键词或搜索来源。';
+    empty.append(titleElement, copy);
+    panel.querySelector('.song-list')?.insertAdjacentElement('afterend', empty);
+}
+
+async function validateSongRow(row) {
+    const link = row.querySelector('[data-download-link]');
+    if (!link) return false;
+
+    const source = String(row.dataset.source || '').trim();
+    const downloadTarget = new URL(link.href, window.location.href);
+    const id = String(downloadTarget.searchParams.get('id') || '').trim();
+    if (!source || !id) return false;
+
+    link.dataset.validationState = 'checking';
+    link.classList.add('is-validating');
+    link.setAttribute('aria-busy', 'true');
+
+    try {
+        const params = new URLSearchParams({ id, source });
+        const extra = downloadTarget.searchParams.get('extra');
+        if (extra) params.set('extra', extra);
+        const response = await fetch(API_ROOT + '/inspect?' + params.toString(), {
+            headers: { Accept: 'application/json' }
+        });
+        const data = await response.json().catch(() => null);
+        if (response.ok && data && data.valid === true) {
+            link.dataset.validationState = 'valid';
+            link.classList.remove('is-validating');
+            link.removeAttribute('aria-busy');
+            return true;
+        }
+    } catch (_) {
+        // A result that cannot be verified must not remain downloadable.
+    }
+
+    link.dataset.validationState = 'invalid';
+    return false;
+}
+
+async function validateSearchResults() {
+    const rows = Array.from(document.querySelectorAll('.result-panel .song-row'));
+    if (!rows.length) return;
+
+    let nextIndex = 0;
+    let removed = false;
+    const worker = async () => {
+        while (nextIndex < rows.length) {
+            const row = rows[nextIndex];
+            nextIndex += 1;
+            if (await validateSongRow(row)) continue;
+            row.remove();
+            removed = true;
+        }
+    };
+
+    const workerCount = Math.min(RESULT_VALIDATION_CONCURRENCY, rows.length);
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
+    if (removed) syncSearchResultSummary();
 }
 
 async function openSystemConfig() {
@@ -908,6 +999,7 @@ document.addEventListener('DOMContentLoaded', () => {
     bindDownloadLinks();
     bindModalDismiss();
     updateSourceSummary();
+    void validateSearchResults();
 });
 
 Object.assign(window, {
